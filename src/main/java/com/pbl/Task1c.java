@@ -23,7 +23,7 @@ public class Task1c {
         System.out.printf("%-8s %-10s %-12s %-12s %-10s %-12s %-10s %-6s%n",
                 "workers", "time_ms", "negative", "positive", "zero", "total", "peak_MB", "Correctness");
 
-        long[] first = null; // result of the first run, all others must match it
+        long[] first = null;
         for (int n = 1; n <= 64; n *= 2) {
             System.gc();
             resetPeakMemory();
@@ -45,11 +45,9 @@ public class Task1c {
         }
     }
 
-    // One reader + n workers. Returns : negative, positive, zero
     private static long[] run(int n) throws InterruptedException {
         BlockingQueue<String[]> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
 
-        // One slot per worker: nobody writes where anybody else writes
         long[] neg = new long[n];
         long[] pos = new long[n];
         long[] zero = new long[n];
@@ -86,29 +84,28 @@ public class Task1c {
             while ((line = reader.readLine()) != null) {
                 batch[count++] = line;
                 if (count == BATCH_SIZE) {
-                    queue.put(batch);                 // waits while the queue is full
+                    queue.put(batch);                
                     batch = new String[BATCH_SIZE];
                     count = 0;
                 }
             }
             if (count > 0)
-                queue.put(Arrays.copyOf(batch, count)); // the last, shorter batch
+                queue.put(Arrays.copyOf(batch, count)); 
 
             for (int i = 0; i < workers; i++)
-                queue.put(FINISH);                    // close: one stop signal per worker
+                queue.put(FINISH);                    
         } catch (IOException | InterruptedException e) {
             throw new RuntimeException(e);
         }
     }
 
-    // A consumer: takes batches until it takes FINISH object
     private static void work(BlockingQueue<String[]> queue,
                              long[] neg, long[] pos, long[] zero, int index) {
-        long negative = 0, positive = 0, zeros = 0; // local counters
+        long negative = 0, positive = 0, zeros = 0; 
 
         try {
             while (true) {
-                String[] batch = queue.take();        // waits while the queue is empty
+                String[] batch = queue.take();       
                 if (batch == FINISH) break;
 
                 for (String line : batch) {

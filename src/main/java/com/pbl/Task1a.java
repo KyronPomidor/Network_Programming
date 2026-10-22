@@ -10,7 +10,7 @@ public class Task1a {
 
     private static final String FILE = "numbers.txt";
     private static final long EXPECTED_TOTAL = 50_000_000L;
-    private static final int BUFFER_SIZE = 1 << 20; // 1 MiB per thread
+    private static final int BUFFER_SIZE = 1 << 20;
 
     public static void main(String[] args) throws Exception {
         run();
@@ -23,7 +23,7 @@ public class Task1a {
         System.out.printf("%-8s %-10s %-12s %-12s %-10s %-12s %-10s %-6s%n",
                 "threads", "time_ms", "negative", "positive", "zero", "total", "peak_MB", "Correctness");
 
-        long[] first = null; // result of the first run, all others must match it
+        long[] first = null;
         for (int n = 1; n <= 64; n *= 2) {
             System.gc();
             resetPeakMemory();
@@ -48,9 +48,8 @@ public class Task1a {
         }
     }
 
-    // Starts n threads, waits for all of them, returns : negative, positive, zero
+
     private static long[] count(long size, int n) throws InterruptedException {
-        // One slot per thread: nobody writes where anybody else writes
         long[] neg = new long[n];
         long[] pos = new long[n];
         long[] zero = new long[n];
@@ -86,7 +85,6 @@ public class Task1a {
         return new long[]{sn, sp, sz};
     }
 
-    // Reads and parses only the lines that start inside [start, end)
     private static void countPart(long start, long end,
                                   long[] neg, long[] pos, long[] zero, int index) throws IOException {
         if (start >= end) return;
@@ -140,7 +138,7 @@ public class Task1a {
                         if (p + 1 >= end) {
                             done = true;
                             break;
-                        } // next line belongs to the next thread
+                        } 
                     }
                     else if (b == '-') {
                         isNegative = true;

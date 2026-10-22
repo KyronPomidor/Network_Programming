@@ -30,8 +30,6 @@ public class Task1b {
         System.out.printf("%-26s %-10s %-12s %-12s %-10s %-12s %-8s%n",
                 "version", "time_ms", "negative", "positive", "zero", "total", "Correctness");
 
-        // reference answer (own counters), computed first; this run is not printed
-        // and also warms up the JIT, so the printed runs start from the same state
         long[] ref = runVersion(3, numbers, length, threads);
 
         for (int run = 1; run <= 3; run++) {
@@ -71,14 +69,14 @@ public class Task1b {
                 threads[i] = new Thread(() -> countWithLock(numbers, from, to));
             } else {
                 threads[i] = new Thread(() -> {
-                    long a = 0, b = 0, c = 0;       // local variables: nobody else sees them
+                    long a = 0, b = 0, c = 0;       
                     for (int k = from; k < to; k++) {
                         int v = numbers[k];
                         if (v < 0) a++;
                         else if (v > 0) b++;
                         else c++;
                     }
-                    neg[index] = a;                 // written once, into our own slot
+                    neg[index] = a;                
                     pos[index] = b;
                     zero[index] = c;
                 });
@@ -125,7 +123,6 @@ public class Task1b {
 
     private static int loadedLength;
 
-    // Reads numbers.txt on one thread into an int[] arr for ref
     private static int[] loadNumbers() throws IOException {
         int[] a = new int[BUFFER_SIZE];
         int count = 0;
@@ -157,7 +154,7 @@ public class Task1b {
                     }
                 }
             }
-            if (hasDigits) { // last line without '\n'
+            if (hasDigits) { 
                 if (count == a.length) a = Arrays.copyOf(a, a.length * 2);
                 a[count++] = isNegative ? -value : value;
             }
