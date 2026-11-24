@@ -24,28 +24,24 @@ public class Server {
     private final ExecutorService workers = Executors.newFixedThreadPool(workerCount);
     private int nextOrder = 1;
 
-    // ===== PART 3 START: provider state (guarded by "this") =====
     private static final int LOW_STOCK = 5;
-    private PrintWriter provider;                                  // connection of the provider, null if none
-    private final boolean[] alerted = new boolean[products.length]; // alert already sent for this product
-    // ===== PART 3 END =====
+    private PrintWriter provider;
+    private final boolean[] alerted = new boolean[products.length];
 
-    // ===== PART 4 START: limits and orders that can be cancelled =====
     private static final int MAX_LINE = 200;
 
     private static class Order {
         final int number;
         final long[] quantities;
         Future<?> task;          // lets us remove it from the queue or interrupt the worker
-        boolean cancelled;       // guarded by the server lock
-        boolean ready;           // guarded by the server lock
+        boolean cancelled;
+        boolean ready;
 
         Order(int number, long[] quantities) {
             this.number = number;
             this.quantities = quantities;
         }
     }
-    // ===== PART 4 END =====
 
     public Server() {
         Random random = new Random();
@@ -80,23 +76,24 @@ public class Server {
         String endpoint = client.getRemoteSocketAddress().toString();
         System.out.println(endpoint + " Connected");
 
-        List<Order> orders = new ArrayList<>();   // PART 4: orders of this client
+        List<Order> orders = new ArrayList<>();
         PrintWriter output = null;
 
         try (client;
              BufferedReader input = new BufferedReader(
                      new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8))) {
-            client.setKeepAlive(true);            // PART 4: helps to notice a dead network
+            client.setKeepAlive(true);
             output = new PrintWriter(
                     new OutputStreamWriter(client.getOutputStream(), StandardCharsets.UTF_8), true);
 
             String line;
-            while ((line = readLine(input)) != null) {   // PART 4: bounded readLine
+            while ((line = readLine(input)) != null) {
                 String reply;
+                boolean closeConnection = false;
 
                 // A worker must wait until the acceptance message has been sent.
                 synchronized (output) {
-                    if (line.length() > MAX_LINE) {                       // PART 4
+                    if (line.length() > MAX_LINE) {
                         reply = "Error: Message too long";
                     } else {
                         String[] words = line.trim().split("\\s+");
@@ -104,12 +101,13 @@ public class Server {
                             reply = menu();
                         } else if (words[0].equalsIgnoreCase("order")) {
                             reply = order(words, output, endpoint, orders);
-                            // ===== PART 3 START: provider commands =====
                         } else if (words[0].equalsIgnoreCase("provider") && words.length == 1) {
                             reply = becomeProvider(output);
+                            if (reply.startsWith("Error")) {
+                                closeConnection = true;
+                            }
                         } else if (words[0].equalsIgnoreCase("deliver")) {
                             reply = deliver(words, output);
-                            // ===== PART 3 END =====
                         } else {
                             reply = "Error: Use menu or order <product> <quantity> ...";
                         }
@@ -121,18 +119,21 @@ public class Server {
                     send(output, reply);
                 }
 
-                sendAlerts();   // PART 3: the stock may have changed
+                if (closeConnection) {
+                    break;
+                }
+
+                sendAlerts();
             }
         } catch (IOException e) {
             System.out.println(endpoint + " Error: " + e.getMessage());
         } finally {
-            disconnect(output, orders, endpoint);   // PART 4
+            disconnect(output, orders, endpoint);
         }
         System.out.println(endpoint + " Disconnected");
     }
 
-    // ===== PART 4 START: a line of at most MAX_LINE characters =====
-    // Longer lines are read to the end but not stored: the result is longer than MAX_LINE.
+    // Longer lines are read to the end but not stored.
     private String readLine(BufferedReader input) throws IOException {
         StringBuilder line = new StringBuilder();
         int c;
@@ -146,7 +147,6 @@ public class Server {
         }
         return line.length() > 0 ? line.toString() : null;
     }
-    // ===== PART 4 END =====
 
     private synchronized String menu() {
         String result = "Menu:";
@@ -219,9 +219,9 @@ public class Server {
 
         int number = nextOrder++;
         int preparationTime = seconds;
-        Order order = new Order(number, quantities);                       // PART 4
+        Order order = new Order(number, quantities);
         order.task = workers.submit(() -> prepare(order, preparationTime, output, endpoint));
-        orders.add(order);                                                 // PART 4
+        orders.add(order);
         return "Order " + number + " accepted. Preparation time: " + seconds + " s";
     }
 
@@ -229,14 +229,13 @@ public class Server {
         try {
             Thread.sleep(seconds * 1000L);
 
-            // PART 4 START: if the client left meanwhile, the order is cancelled and nothing is sent
+            // If the client left meanwhile, the order is cancelled and nothing is sent
             synchronized (this) {
                 if (order.cancelled) {
                     return;
                 }
                 order.ready = true;
             }
-            // PART 4 END
 
             synchronized (output) {
                 String reply = "Order " + order.number + " is ready";
@@ -244,7 +243,6 @@ public class Server {
                 send(output, reply);
             }
         } catch (InterruptedException e) {
-            // PART 4: the order was cancelled while preparing, the worker stops.
             // cancelOrders has already put the products back.
         } catch (IOException e) {
             System.out.println(endpoint + " Error: " + e.getMessage());
@@ -258,7 +256,6 @@ public class Server {
         }
     }
 
-    // ===== PART 3 START: the provider =====
     private synchronized String becomeProvider(PrintWriter output) {
         if (provider != null && provider != output) {
             return "Error: A provider is already connected";
@@ -290,9 +287,7 @@ public class Server {
         return "Delivery accepted";
     }
 
-    // Called by the thread that has just changed the stock (a client thread), after its own reply.
-    // A product is announced once when it falls below LOW_STOCK, and again after it has recovered.
-    // Without a provider nothing is marked, so a provider that connects later gets the alerts.
+    // Called by the thread that has just changed the stock, after its own reply.
     private void sendAlerts() {
         PrintWriter target;
         List<String> alerts = new ArrayList<>();
@@ -324,9 +319,7 @@ public class Server {
             }
         }
     }
-    // ===== PART 3 END =====
 
-    // ===== PART 4 START: a connection has ended =====
     private void disconnect(PrintWriter output, List<Order> orders, String endpoint) {
         synchronized (this) {
             if (output != null && output == provider) {
@@ -336,11 +329,10 @@ public class Server {
             }
         }
         cancelOrders(orders, endpoint);
-        sendAlerts();   // the returned products may have changed the stock
+        sendAlerts();
     }
 
     // Orders that are waiting are removed from the queue, the one being prepared is interrupted.
-    // Their products go back to the stock. Ready orders are not touched.
     private synchronized void cancelOrders(List<Order> orders, String endpoint) {
         for (Order order : orders) {
             if (!order.ready && !order.cancelled) {
@@ -353,5 +345,4 @@ public class Server {
             }
         }
     }
-    // ===== PART 4 END =====
 }

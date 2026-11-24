@@ -11,13 +11,12 @@ import java.util.concurrent.Semaphore;
 
 public class Client {
     public static void main(String[] args) {
-        // ===== PART 3 START: optional third argument "provider" starts the program as the provider =====
+        // "provider" starts the program as the provider
         boolean provider = args.length == 3 && args[2].equalsIgnoreCase("provider");
         if (args.length < 2 || args.length > 3 || (args.length == 3 && !provider)) {
             System.out.println("Usage: java Client <address> <port> [provider]");
             return;
         }
-        // ===== PART 3 END =====
 
         try (Socket server = new Socket(args[0], Integer.parseInt(args[1]));
              BufferedReader input = new BufferedReader(
@@ -32,16 +31,16 @@ public class Client {
             keyboard.setDaemon(true);
             keyboard.start();
 
-            // PART 4: this thread shows every message as soon as it arrives, even while the user types
+            // This thread shows every message as soon as it arrives, even while the user types
             String reply;
             while ((reply = input.readLine()) != null) {
                 showReply(reply);
                 // Messages that are not the answer to a command do not release the keyboard thread.
-                if (!reply.endsWith(" is ready") && !reply.startsWith("Alert:")) {   // PART 3: alerts
+                if (!reply.endsWith(" is ready") && !reply.startsWith("Alert:")) {
                     replyReceived.release();
                 }
             }
-            System.out.println("The server closed the connection.");   // PART 4
+            System.out.println("The server closed the connection.");
         } catch (IOException e) {
             System.out.println("Connection ended: " + e.getMessage());
         }
@@ -49,15 +48,14 @@ public class Client {
 
     private static void readCommands(Socket server, PrintWriter output, Semaphore replyReceived,
                                      boolean provider) {
-        String action = provider ? "deliver" : "order";   // PART 3
+        String action = provider ? "deliver" : "order";
         BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in));
         try {
-            // ===== PART 3 START: tell the server that we are the provider =====
+            // Tell the server that we are the provider
             if (provider) {
                 output.println("provider");
                 replyReceived.acquire();
             }
-            // ===== PART 3 END =====
 
             while (true) {
                 System.out.println("\nChoose: " + action + ", stock, quit");
@@ -97,7 +95,6 @@ public class Client {
         }
     }
 
-    // action is "order" or "deliver": it is the first word of the line sent to the server
     private static String makeOrder(BufferedReader keyboard, String action) throws IOException {
         String[] products = {"coffee", "tea", "croissant"};
         StringBuilder order = new StringBuilder();
