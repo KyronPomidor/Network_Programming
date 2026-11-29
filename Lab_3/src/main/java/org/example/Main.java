@@ -8,15 +8,22 @@ import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
-        if (args.length < 2 || args.length > 3) {
-            System.out.println("Usage: java Main <name> <port> [network-card-IP]");
+        if (args.length < 3 || args.length > 4) {
+            System.out.println("Usage: java Main <name> <port> <passphrase> [network-card-IP]");
             return;
         }
 
         String name = args[0];
-        if (name.isBlank() || name.length() > 32 || name.contains("\t")
+        if (name.isBlank() || name.length() > 32 || name.contains(" ")
+                || name.contains("\t")
                 || name.contains("\n") || name.contains("\r")) {
-            System.out.println("Use a name from 1 to 32 characters without tabs or line breaks.");
+            System.out.println("Use a name from 1 to 32 characters without spaces, tabs or line breaks.");
+            return;
+        }
+
+        String passphrase = args[2];
+        if (passphrase.isBlank()) {
+            System.out.println("The passphrase cannot be empty.");
             return;
         }
 
@@ -28,8 +35,8 @@ public class Main {
             }
 
             InetAddress localIp = InetAddress.getLocalHost();
-            if (args.length == 3) {
-                localIp = InetAddress.getByName(args[2]);
+            if (args.length == 4) {
+                localIp = InetAddress.getByName(args[3]);
             }
             NetworkInterface network = NetworkInterface.getByInetAddress(localIp);
             if (network == null || !network.isUp()) {
@@ -37,7 +44,7 @@ public class Main {
                 return;
             }
 
-            try (Chat chat = new Chat(name, port, network);
+            try (Chat chat = new Chat(name, port, network, passphrase);
                  Scanner scanner = new Scanner(System.in)) {
                 if (!chat.start()) {
                     return;
@@ -45,7 +52,7 @@ public class Main {
 
                 System.out.println("Name: " + name + ", port: " + port);
                 System.out.println("Network card: " + network.getName());
-                System.out.println("Type a message, /users or /quit. Log: " + chat.getLogFile());
+                System.out.println("Type a message, /msg name text, /users or /quit. Log: " + chat.getLogFile());
 
                 while (scanner.hasNextLine()) {
                     String text = scanner.nextLine();
@@ -54,8 +61,15 @@ public class Main {
                     }
                     if (text.equals("/users")) {
                         chat.showUsers();
+                    } else if (text.equals("/msg") || text.startsWith("/msg ")) {
+                        String[] parts = text.split(" ", 3);
+                        if (parts.length < 3 || parts[2].isBlank()) {
+                            System.out.println("Usage: /msg name text");
+                        } else {
+                            chat.sendPrivate(parts[1], parts[2]);
+                        }
                     } else if (text.startsWith("/")) {
-                        System.out.println("Available commands: /users, /quit");
+                        System.out.println("Available commands: /msg, /users, /quit");
                     } else if (!text.isBlank()) {
                         chat.send(text);
                     }
@@ -66,4 +80,3 @@ public class Main {
         }
     }
 }
-
