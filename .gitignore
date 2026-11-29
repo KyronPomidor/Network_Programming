@@ -6,6 +6,7 @@ target/
 /Lab_1/parts
 
 numbers.txt
+./parts
 
 ### IntelliJ IDEA ###
 .idea/modules.xml
