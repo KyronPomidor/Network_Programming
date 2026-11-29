@@ -96,7 +96,7 @@ public class Client {
     }
 
     private static String makeOrder(BufferedReader keyboard, String action) throws IOException {
-        String[] products = {"coffee", "tea", "croissant"};
+        String[] products = {"coffee", "tea", "croissant", "zombix"};
         StringBuilder order = new StringBuilder();
 
         while (true) {
@@ -104,7 +104,9 @@ public class Client {
             System.out.println("1. Coffee");
             System.out.println("2. Tea");
             System.out.println("3. Croissant");
-            System.out.println("4. Stop");
+            System.out.println("4. Zombix");
+            System.out.println("5. Stop");
+
 
             String choice = keyboard.readLine();
             if (choice == null) {
@@ -112,11 +114,11 @@ public class Client {
             }
 
             int number = positiveNumber(choice);
-            if (number == 4) {
+            if (number == 5) {
                 return order.toString();
             }
             if (number < 1 || number > products.length) {
-                System.out.println("Choose a number from 1 to 4.");
+                System.out.println("Choose a number from 1 to 5.");
                 continue;
             }
 

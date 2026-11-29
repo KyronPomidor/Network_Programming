@@ -17,8 +17,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public class Server {
-    private final String[] products = {"coffee", "tea", "croissant"};
-    private final int[] times = {4, 3, 2};
+    private final String[] products = {"coffee", "tea", "croissant", "zombix"};
+    private final int[] times = {4, 3, 2, 5};
     private final int[] stock = new int[products.length];
     private final int workerCount = Runtime.getRuntime().availableProcessors();
     private final ExecutorService workers = Executors.newFixedThreadPool(workerCount);
